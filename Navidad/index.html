@@ -939,10 +939,120 @@ body {
   }
 }
 
+
+/* =========================================
+   CRONÓMETRO REGRESIVO DEL EVENTO
+========================================= */
+
+#cronometro-evento {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+  min-width: 190px;
+  padding: 8px 18px 7px;
+  text-align: center;
+  color: #fff3cc;
+  background: linear-gradient(180deg, rgba(21,60,41,.96), rgba(9,37,24,.96));
+  border: 2px solid var(--dorado);
+  border-radius: 9px;
+  box-shadow: 0 0 0 2px #21170f, 0 5px 12px rgba(0,0,0,.4);
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+#cronometro-evento .cronometro-etiqueta {
+  display: block;
+  margin-bottom: 2px;
+  color: #e8c77d;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+}
+
+#cronometro-evento .cronometro-tiempo {
+  display: block;
+  font-size: clamp(24px, 2.8vw, 42px);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: 1px;
+  text-shadow: 2px 2px 0 #21170f;
+}
+
+#cronometro-evento.urgente {
+  color: #fff;
+  background: linear-gradient(180deg, #9b2f32, #5f171a);
+  border-color: #f0c36b;
+  animation: pulso-cronometro 1s ease-in-out infinite;
+}
+
+#cronometro-evento.finalizado {
+  color: #fff;
+  background: linear-gradient(180deg, #7f2023, #3d1012);
+  animation: none;
+}
+
+
+#iniciar-evento {
+  margin-top: 7px;
+  padding: 6px 12px;
+  color: #24180f;
+  background: linear-gradient(180deg, #fff3cc, #e7bf7b);
+  border: 2px solid #3b2617;
+  border-radius: 6px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 12px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: .5px;
+  cursor: pointer;
+}
+
+#iniciar-evento:hover {
+  filter: brightness(1.05);
+}
+
+#iniciar-evento:disabled {
+  display: none;
+}
+
+@keyframes pulso-cronometro {
+  0%, 100% {
+    box-shadow: 0 0 0 2px #21170f, 0 5px 12px rgba(0,0,0,.4);
+  }
+  50% {
+    box-shadow: 0 0 0 2px #21170f, 0 0 22px rgba(200,61,64,.85);
+  }
+}
+
+@media (max-width: 650px) {
+  #cronometro-evento {
+    top: 6px;
+    min-width: 145px;
+    padding: 5px 10px;
+  }
+
+  #cronometro-evento .cronometro-etiqueta {
+    font-size: 8px;
+  }
+
+  #cronometro-evento .cronometro-tiempo {
+    font-size: 22px;
+  }
+}
+
 </style>
 </head>
 
 <body>
+
+<div id="cronometro-evento" aria-live="polite">
+  <span class="cronometro-etiqueta">Tiempo restante</span>
+  <span class="cronometro-tiempo" id="tiempo-restante">02:15:00</span>
+  <button type="button" id="iniciar-evento">Iniciar evento</button>
+</div>
+
 
 <main class="marcador">
 
@@ -1061,6 +1171,139 @@ body {
 </main>
 
 <div id="estado">Conectando con Firebase...</div>
+
+
+<script>
+/* =========================================
+   CRONÓMETRO REGRESIVO
+========================================= */
+
+/* 2 horas y 15 minutos */
+const DURACION_EVENTO = (2 * 60 * 60) + (15 * 60);
+
+const cronometroElemento =
+  document.getElementById("cronometro-evento");
+
+const tiempoRestanteElemento =
+  document.getElementById("tiempo-restante");
+
+const botonIniciar =
+  document.getElementById("iniciar-evento");
+
+const CLAVE_FIN_EVENTO =
+  "marvel-navidad-fin-evento";
+
+let finEvento =
+  Number(sessionStorage.getItem(CLAVE_FIN_EVENTO));
+
+let iniciado =
+  Number.isFinite(finEvento) &&
+  finEvento > 0;
+
+function formatearTiempo(segundosTotales) {
+  const horas =
+    Math.floor(segundosTotales / 3600);
+
+  const minutos =
+    Math.floor((segundosTotales % 3600) / 60);
+
+  const segundos =
+    segundosTotales % 60;
+
+  return [
+    horas,
+    minutos,
+    segundos
+  ]
+    .map(valor =>
+      String(valor).padStart(2, "0")
+    )
+    .join(":");
+}
+
+function pintarEstadoInicial() {
+  tiempoRestanteElemento.textContent =
+    formatearTiempo(DURACION_EVENTO);
+
+  botonIniciar.disabled = false;
+
+  cronometroElemento.classList.remove(
+    "urgente",
+    "finalizado"
+  );
+}
+
+function iniciarEvento() {
+  finEvento =
+    Date.now() + DURACION_EVENTO * 1000;
+
+  sessionStorage.setItem(
+    CLAVE_FIN_EVENTO,
+    String(finEvento)
+  );
+
+  iniciado = true;
+  botonIniciar.disabled = true;
+
+  actualizarCronometro();
+}
+
+function actualizarCronometro() {
+  if (!iniciado) {
+    pintarEstadoInicial();
+    return;
+  }
+
+  const restante =
+    Math.max(
+      0,
+      Math.ceil(
+        (finEvento - Date.now()) / 1000
+      )
+    );
+
+  tiempoRestanteElemento.textContent =
+    formatearTiempo(restante);
+
+  botonIniciar.disabled = true;
+
+  cronometroElemento.classList.toggle(
+    "urgente",
+    restante > 0 &&
+    restante <= 10 * 60
+  );
+
+  cronometroElemento.classList.toggle(
+    "finalizado",
+    restante === 0
+  );
+
+  if (restante === 0) {
+    sessionStorage.removeItem(
+      CLAVE_FIN_EVENTO
+    );
+  }
+}
+
+botonIniciar.addEventListener(
+  "click",
+  iniciarEvento
+);
+
+if (iniciado && finEvento <= Date.now()) {
+  sessionStorage.removeItem(
+    CLAVE_FIN_EVENTO
+  );
+
+  iniciado = false;
+}
+
+actualizarCronometro();
+
+setInterval(
+  actualizarCronometro,
+  250
+);</script>
 
 <script>
 /* GUIRNALDAS SVG DECORATIVAS */
